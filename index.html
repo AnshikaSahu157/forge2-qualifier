@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Kanban Board</title>
+    <style>
+        :root {
+            --bg-color: #1a1a1a;
+            --card-bg: #333;
+            --list-bg: #282828;
+            --border-color: #555;
+            --text-color: #f0f0f0;
+            --accent-color: #007bff;
+            --hover-color: #0056b3;
+            --danger-color: #dc3545;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            margin: 0;
+            padding: 20px;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            display: flex;
+            flex-direction: column;
+            align-items: flex-start;
+            min-height: 100vh;
+            overflow-x: auto;
+        }
+
+        h1 {
+            color: var(--accent-color);
+            margin-bottom: 20px;
+        }
+
+        .header {
+            width: 100%;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+
+        .board-container {
+            display: flex;
+            gap: 20px;
+            flex-wrap: nowrap;
+            overflow-x: auto;
+            padding-bottom: 10px; /* For scrollbar visibility */
+            width: 100%;
+        }
+
+        .board {
+            min-width: 350px;
+            max-width: 400px;
+            background-color: var(--list-bg);
+            border-radius: 8px;
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.3);
+            padding: 15px;
+            display: flex;
+            flex-direction: column;
+            flex-shrink: 0;
+            border: 1px solid var(--border-color);
+        }
+
+        .board-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+        }
+
+        .board-title {
+            font-size: 1.5em;
+            font-weight: bold;
+            color: var(--text-color);
+        }
+
+        .list-container {
+            display: flex;
+            gap: 15px;
+            overflow-x: auto;
+            padding-bottom: 10px;
+            flex-grow: 1;
+            align-items: flex-start;
+        }
+
+        .list {
+            min-width: 280px;
+            background-color: var(--list-bg);
+            border-radius: 6px;
+            padding: 10px;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+            flex-shrink: 0;
+            border: 1px dashed var(--border-color);
+        }
+
+        .list-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+
+        .list-title {
+            font-size: 1.2em;
+            font-weight: bold;
+            color: var(--accent-color);
+        }
+
+        .card {
+            background-color: var(--card-bg);
+            border-radius: 4px;
+            padding: 10px;
+            margin-bottom: 8px;
+            box-shadow: 0 1px 2px rgba(0, 0, 0, 0.15);
+            cursor: grab;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border: 1px solid var(--border-color);
+            transition: background-color 0.2s ease;
+        }
+
+        .card:hover {
+            background-color: #444;
+        }
+
+        .card.dragging {
+            opacity: 0.5;
+            border: 2px dashed var(--accent-color);
+        }
+
+        .add-button, .delete-button {
+            background-color: var(--accent-color);
+            color: white;
+            border: none;
+            padding: 8px 12px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 0.9em;
+            transition: background-color 0.2s ease;
+            margin-left: 5px;
+        }
+
+        .add-button:hover {
+            background-color: var(--hover-color);
+        }
+
+        .delete-button {
+            background-color: var(--danger-color);
+            padding: 5px 8px;
+        }
+
+        .delete-button:hover {
+            background-color: #c82333;
+        }
+
+        .input-field {
+            padding: 8px;
+            border: 1px solid var(--border-color);
+            border-radius: 4px;
+            background-color: #333;
+            color: var(--text-color);
+            margin-right: 5px;
+        }
+
+        .input-group {
+            display: flex;
+            margin-top: 10px;
+            align-items: center;
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>Kanban Board App</h1>
+        <button class="add-button" onclick="addBoard()">Add New Board</button>
+    </div>
+
+    <div class="board-container" id="boardContainer">
+        <!-- Boards will be loaded here -->
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', loadBoards);
+
+        function generateUniqueId() {
+            return '_' + Math.random().toString(36).substr(2, 9);
+        }
+
+        function saveBoards() {
+            const boardsData = [];
+            document.querySelectorAll('.board').forEach(boardElement => {
+                const board = {
+                    id: boardElement.id,
+                    title: boardElement.querySelector('.board-title').textContent,
+                    lists: []
+                };
+                boardElement.querySelectorAll('.list').forEach(listElement => {
+                    const list = {
+                        id: listElement.id,
+                        title: listElement.querySelector('.list-title').textContent,
+                        cards: []
+                    };
+                    listElement.querySelectorAll('.card').forEach(cardElement => {
+                        list.cards.push({
+                            id: cardElement.id,
+                            text: cardElement.querySelector('span').textContent
+                        });
+                    });
+                    board.lists.push(list);
+                });
+                boardsData.push(board);
+            });
+            localStorage.setItem('kanbanBoards', JSON.stringify(boardsData));
+        }
+
+        function loadBoards() {
+            const boardsData = JSON.parse(localStorage.getItem('kanbanBoards')) || [];
+            if (boardsData.length === 0) {
+                // Add a default board, list, and card if nothing is saved
+                addBoard('My First Board');
+                const defaultBoard = document.querySelector('.board');
+                addList(defaultBoard.id, 'To Do');
+                const defaultList = defaultBoard.querySelector('.list');
+                addCard(defaultList.id, 'Task 1');
+            } else {
+                boardsData.forEach(boardData => {
+                    const boardElement = addBoard(boardData.title, boardData.id);
+                    boardData.lists.forEach(listData => {
+                        const listElement = addList(boardElement.id, listData.title, listData.id);
+                        listData.cards.forEach(cardData => {
+                            addCard(listElement.id, cardData.text, cardData.id);
+                        });
+                    });
+                });
+            }
+        }
+
+        function addBoard(title = 'New Board', id = generateUniqueId()) {
+            const boardContainer = document.getElementById('boardContainer');
+
+            const board = document.createElement('div');
+            board.classList.add('board');
+            board.id = id;
+
+            board.innerHTML = `
+                <div class="board-header">
+                    <span class="board-title">${title}</span>
+                    <div>
+                        <button class="delete-button" onclick="deleteBoard('${id}')">Delete Board</button>
+                    </div>
+                </div>
+                <div class="list-container" id="listContainer-${id}"></div>
+                <div class="input-group">
+                    <input type="text" class="input-field" placeholder="New list title" id="newListTitle-${id}">
+                    <button class="add-button" onclick="addList('${id}', document.getElementById('newListTitle-${id}').value)">Add List</button>
+                </div>
+            `;
+            boardContainer.appendChild(board);
+            saveBoards();
+            return board;
+        }
+
+        function deleteBoard(boardId) {
+            if (confirm('Are you sure you want to delete this board and all its contents?')) {
+                document.getElementById(boardId).remove();
+                saveBoards();
+            }
+        }
+
+        function addList(boardId, title = 'New List', id = generateUniqueId()) {
+            if (!title.trim()) {
+                alert('List title cannot be empty.');
+                return;
+            }
+            const listContainer = document.getElementById(`listContainer-${boardId}`);
+
+            const list = document.createElement('div');
+            list.classList.add('list');
+            list.id = id;
+            list.setAttribute('ondragover', 'allowDrop(event)');
+            list.setAttribute('ondrop', 'drop(event)');
+
+            list.innerHTML = `
+                <div class="list-header">
+                    <span class="list-title">${title}</span>
+                    <button class="delete-button" onclick="deleteList('${boardId}', '${id}')">Delete List</button>
+                </div>
+                <div class="card-container" id="cardContainer-${id}"></div>
+                <div class="input-group">
+                    <input type="text" class="input-field" placeholder="New card description" id="newCardDescription-${id}">
+                    <button class="add-button" onclick="addCard('${id}', document.getElementById('newCardDescription-${id}').value)">Add Card</button>
+                </div>
+            `;
+            listContainer.appendChild(list);
+            document.getElementById(`newListTitle-${boardId}`).value = '';
+            saveBoards();
+            return list;
+        }
+
+        function deleteList(boardId, listId) {
+            if (confirm('Are you sure you want to delete this list and all its cards?')) {
+                document.getElementById(listId).remove();
+                saveBoards();
+            }
+        }
+
+        function addCard(listId, description, id = generateUniqueId()) {
+            if (!description.trim()) {
+                alert('Card description cannot be empty.');
+                return;
+            }
+            const cardContainer = document.getElementById(`cardContainer-${listId}`);
+
+            const card = document.createElement('div');
+            card.classList.add('card');
+            card.id = id;
+            card.setAttribute('draggable', 'true');
+            card.setAttribute('ondragstart', 'drag(event)');
+
+            card.innerHTML = `
+                <span>${description}</span>
+                <button class="delete-button" onclick="deleteCard('${listId}', '${id}')">Delete</button>
+            `;
+            cardContainer.appendChild(card);
+            document.getElementById(`newCardDescription-${listId}`).value = '';
+            saveBoards();
+        }
+
+        function deleteCard(listId, cardId) {
+            document.getElementById(cardId).remove();
+            saveBoards();
+        }
+
+        let draggedCard = null;
+
+        function drag(event) {
+            draggedCard = event.target;
+            event.dataTransfer.setData('text/plain', event.target.id);
+            event.target.classList.add('dragging');
+        }
+
+        function allowDrop(event) {
+            event.preventDefault(); // Allow drop
+        }
+
+        function drop(event) {
+            event.preventDefault();
+            const data = event.dataTransfer.getData('text/plain');
+            const card = document.getElementById(data);
+            let dropTarget = event.target;
+
+            // Find the closest list or card container
+            while (dropTarget && !dropTarget.classList.contains('list') && !dropTarget.classList.contains('card-container')) {
+                dropTarget = dropTarget.parentElement;
+            }
+
+            if (dropTarget) {
+                if (dropTarget.classList.contains('list')) {
+                    // Dropped directly on a list
+                    dropTarget.querySelector('.card-container').appendChild(card);
+                } else if (dropTarget.classList.contains('card-container')) {
+                    // Dropped on a card container
+                    dropTarget.appendChild(card);
+                }
+                saveBoards();
+            }
+            draggedCard.classList.remove('dragging');
+            draggedCard = null;
+        }
+    </script>
+</body>
+</html>
